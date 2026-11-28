@@ -1,0 +1,11 @@
+# Godot
+.godot/
+/android/
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+.vscode/
+.idea/
