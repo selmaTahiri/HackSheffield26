@@ -28,10 +28,8 @@ public partial class Game
     private readonly HashSet<long> _readyPeers = new();
     private float _readyResend;
     private float _sendTimer;
-    private int _netHunterDarts = -1;
     private int _hunterScopedIndex = -1;
     private bool _hunterAiming;
-    private float _dartsEmptyFor;
 
     public long MyId => Multiplayer.GetUniqueId();
 
@@ -307,7 +305,7 @@ public partial class Game
             if (peer == MyId)
             {
                 _player = body;
-                body.Energy = PersonBody.MaxEnergy;
+                body.Energy = PersonBody.MaxEnergy * ImpostorStartEnergy;
                 AttachPlayerControls(body);
             }
         }
@@ -403,15 +401,11 @@ public partial class Game
     private void HostCheckEnd(float d)
     {
         int awake = _impostors.Count(p => !p.IsOut);
-        int darts = _hunterPlayer != null ? _hunterPlayer.DartsLeft : _netHunterDarts;
-        _dartsEmptyFor = darts == 0 ? _dartsEmptyFor + d : 0f;
 
         if (awake == 0)
             HostEnd(true, "Every impostor is fast asleep. The hunter wins!");
         else if (_timeLeft <= 0f)
             HostEnd(false, $"Time's up! {awake} impostor(s) stayed awake. The impostors win!");
-        else if (_dartsEmptyFor > 1f) // small delay so the last dart can land first
-            HostEnd(false, $"The hunter ran out of darts. {awake} impostor(s) got away!");
     }
 
     private void HostEnd(bool hunterWon, string reason)
@@ -470,13 +464,13 @@ public partial class Game
         int awake = _impostors.Count(p => !p.IsOut);
         if (CurrentMode == Mode.Hunter)
         {
-            _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors awake: {awake}\nDarts: {_hunterPlayer.DartsLeft}");
+            _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors awake: {awake}");
             _hud.SetScope(_hunterPlayer.Scoped);
             _hud.SetCrosshair(!_hunterPlayer.Scoped);
+            UpdateRevealMarkers();
             return;
         }
-        string darts = _netHunterDarts >= 0 ? _netHunterDarts.ToString() : "?";
-        _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors awake: {awake}\nHunter darts: {darts}");
+        _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors awake: {awake}");
         if (_player != null)
         {
             _hud.SetEnergy(_player.Energy / PersonBody.MaxEnergy);
@@ -523,10 +517,9 @@ public partial class Game
             Rpc(MethodName.RpcHunterState, new float[]
             {
                 pos.X, pos.Y, pos.Z, _hunterPlayer.Rotation.Y, _hunterPlayer.Pitch,
-                _hunterPlayer.Scoped ? 1f : 0f, _hunterPlayer.DartsLeft,
+                _hunterPlayer.Scoped ? 1f : 0f, 0f,
                 _hunterPlayer.ScopedTarget?.NetIndex ?? -1,
             });
-            _netHunterDarts = _hunterPlayer.DartsLeft;
         }
     }
 
@@ -567,7 +560,6 @@ public partial class Game
         if (!_netMatch || data.Length < 8 || Multiplayer.GetRemoteSenderId() != _hunterPeer)
             return;
         _hunterAiming = data[5] > 0.5f;
-        _netHunterDarts = (int)data[6];
         _hunterScopedIndex = (int)data[7];
         _remoteHunter?.ApplyNetState(new Vector3(data[0], data[1], data[2]), data[3], _hunterAiming);
 
@@ -666,6 +658,7 @@ public partial class Game
             person.AddEnergy(EnergyDrink.EnergyAmount);
         else
             person.Model.PlayDrink();
+        OnDrinkTaken(person);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]

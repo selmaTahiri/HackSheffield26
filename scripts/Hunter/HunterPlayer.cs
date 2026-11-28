@@ -9,10 +9,8 @@ public partial class HunterPlayer : CharacterBody3D
     [Export] public float WalkSpeed = 2.4f;
     [Export] public float SprintSpeed = 5.4f;
     [Export] public float Sensitivity = 0.0025f;
-    [Export] public int Darts = 6;
     [Export] public float ShotCooldown = 1.2f;
 
-    public int DartsLeft { get; private set; }
     public bool Scoped { get; private set; }
     /// <summary>The person currently under the crosshair while scoped (null if none).</summary>
     public PersonBody ScopedTarget { get; private set; }
@@ -31,7 +29,6 @@ public partial class HunterPlayer : CharacterBody3D
     public override void _Ready()
     {
         AddToGroup("hunter");
-        DartsLeft = Darts;
         CollisionLayer = Layers.Hunter;
         CollisionMask = Layers.World | Layers.People;
 
@@ -89,7 +86,7 @@ public partial class HunterPlayer : CharacterBody3D
 
         _cooldown -= d;
         if (playing && captured && Game.Instance.CanShoot && Input.IsActionJustPressed("shoot")
-            && _cooldown <= 0f && DartsLeft > 0)
+            && _cooldown <= 0f)
             _wantShoot = true;
 
         _recoil = Mathf.MoveToward(_recoil, 0f, d * 0.5f);
@@ -143,7 +140,6 @@ public partial class HunterPlayer : CharacterBody3D
         if (_wantShoot)
         {
             _wantShoot = false;
-            DartsLeft--;
             _cooldown = ShotCooldown;
             _recoil = 0.035f;
 

@@ -35,7 +35,7 @@ The forest is 50 x 50 m (`MapHalfSize` in `Game.cs`). The number of trees, bushe
 map size automatically. The hunter shows as a **red silhouette through trees, bushes and people**
 (Godot's X-ray stencil mode; turn it off or change the colour in `HunterModel.cs`).
 
-75 people in 3 wandering crowds (`PeoplePerCrowd` in `Game.cs`), each with random clothes and height. They move
+45 people in 3 wandering crowds (`PeoplePerCrowd` in `Game.cs`), each with random clothes and height. They move
 **erratically**: sudden changes of direction, random sprints, sudden stops, and switching between
 strolling and walking fast. Impostors look exactly the same.
 
@@ -55,13 +55,20 @@ You are one person in the crowd. Survive until the timer ends.
   - people walking toward her
 - The **Hunter suspicion** bar shows how suspicious she is of you. When it fills, she aims
   (red laser) and fires a dart. Trees and bushes block her view.
-- Win if the timer ends or she runs out of darts. Lose if you get darted.
+- Win if the timer ends. Lose if you get darted. She has unlimited darts.
+
+### Energy drinks reveal you
+Drinking a can refills 35 energy (impostors start at 70% and drain fast). But for **5 seconds** the drinker
+**glows yellow through walls**, with a big **!** and a beam of light above them (like the deer eating a
+mushroom in Oh Deer). The hunter hears a ping and gets a marker pointing at them, even off-screen.
+The AI hunter heads straight there. Pick your moment!
 
 ### Play as the HUNTER
 First person, with a tranquiliser rifle. 3 AI impostors hide in the crowd. They need energy drinks,
 they head straight for them, they sometimes forget and fall asleep snoring, and they panic when you
 keep your scope on them.
-Dart all 3 before the time runs out. You have 6 darts, and darting an innocent person costs 20 seconds.
+Dart all 3 before the time runs out. Darts are unlimited (1.2 s between shots), but darting an innocent
+person costs 45 seconds.
 Darted people fall asleep for the rest of the round.
 
 ## LAN multiplayer (same Wi-Fi / network)
@@ -86,7 +93,7 @@ In a LAN game:
 - the impostors' energy, drinks and snoring work like solo, but the snore is heard on every computer
 - against a human hunter there is no suspicion bar. "SHE IS AIMING AT YOU" appears when her scope is on you
 - the hunter wins when every impostor (human and AI) is asleep. The impostors win if the timer ends
-  or the hunter runs out of darts. Darting an innocent person costs 20 seconds
+  Darts are unlimited. Darting an innocent person costs 45 seconds
 - at the end, the host can start the next round or go back to the lobby
 
 **Test it alone on one computer:** in Godot, **Debug > Customize Run Instances...** > tick

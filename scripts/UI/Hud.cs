@@ -39,6 +39,7 @@ public partial class Hud : CanvasLayer
     private ProgressBar _suspicion;
     private StyleBoxFlat _suspicionFill;
     private ScopeOverlay _scope;
+    private RevealIndicator _reveal;
     private float _messageTime;
 
     // end
@@ -196,6 +197,8 @@ public partial class Hud : CanvasLayer
 
     public void SetPrompt(string text) => _prompt.Text = text;
 
+    public void SetRevealMarkers(System.Collections.Generic.List<RevealIndicator.Marker> markers) => _reveal.SetMarkers(markers);
+
     public void SetCrosshair(bool on) => _crosshair.Visible = on;
 
     public override void _Process(double delta)
@@ -230,14 +233,14 @@ public partial class Hud : CanvasLayer
         impostorBtn.Pressed += () => StartRequested?.Invoke(Game.Mode.Impostor);
         box.AddChild(impostorBtn);
         box.AddChild(MakeLabel("Hide in the crowd until the timer ends. The crowd moves erratically - so must you.\n" +
-                               "Your energy drains: drink cans (E) or you'll fall asleep and SNORE. She will hear it.", 15,
+                               "Your energy drains fast: drink cans (E) - but drinking lights you up for 5 s. Run dry and you SNORE.", 15,
             new Color(0.8f, 0.8f, 0.75f)));
 
         var hunterBtn = MakeButton("Play as the HUNTER");
         hunterBtn.Pressed += () => StartRequested?.Invoke(Game.Mode.Hunter);
         box.AddChild(hunterBtn);
         box.AddChild(MakeLabel("3 impostors hide in the crowd. Put them to sleep with your tranquiliser rifle.\n" +
-                               "Watch who picks up energy drinks and listen for snoring. Darting an innocent costs 20 s.", 15,
+                               "Drinkers light up for 5 s and snorers give themselves away. Unlimited darts, but an innocent costs 45 s.", 15,
             new Color(0.8f, 0.8f, 0.75f)));
 
         var lanBtn = MakeButton("Multiplayer (LAN)");
@@ -334,6 +337,9 @@ public partial class Hud : CanvasLayer
         _scope = FullRect(new ScopeOverlay());
         _scope.Visible = false;
         _game.AddChild(_scope);
+
+        _reveal = FullRect(new RevealIndicator());
+        _game.AddChild(_reveal);
 
         _info = MakeLabel("", 20, Colors.White, HorizontalAlignment.Left);
         _info.Position = new Vector2(20f, 16f);

@@ -41,11 +41,11 @@ public partial class PersonBody : CharacterBody3D
     // ---- Energy (impostors only) ----
     public bool UsesEnergy;
     public float Energy = MaxEnergy;
-    [Export] public float DrainWalking = 1.5f;     // per second
-    [Export] public float DrainSprinting = 4.5f;
-    [Export] public float DrainIdle = 0.9f;
+    [Export] public float DrainWalking = 2.2f;     // per second
+    [Export] public float DrainSprinting = 6.5f;
+    [Export] public float DrainIdle = 1.4f;
     [Export] public float SleepSeconds = 3f;
-    [Export] public float EnergyAfterNap = 35f;
+    [Export] public float EnergyAfterNap = 25f;
 
     // ---- State ----
     public bool IsAsleep { get; private set; }
@@ -65,6 +65,12 @@ public partial class PersonBody : CharacterBody3D
     private float _netSpeed;
     private bool _hasNetState;
     private float _remoteSnoreTimer;
+
+    // Reveal (after drinking): glow through walls + "!" + light beam
+    private float _revealTime;
+    private StandardMaterial3D _revealMat;
+    private Node3D _revealMarker;
+    private Label3D _revealMark;
     private AudioStreamPlayer3D _snorePlayer;
 
     // behaviour tracking
@@ -99,6 +105,7 @@ public partial class PersonBody : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         float d = (float)delta;
+        UpdateReveal(d);
         if (IsPuppet)
         {
             PuppetProcess(d);
@@ -310,6 +317,91 @@ public partial class PersonBody : CharacterBody3D
         }
 
         Unnaturalness = Mathf.Lerp(Unnaturalness, u, 1f - Mathf.Exp(-3f * d));
+    }
+
+    // ---------------------------------------------------------------- reveal
+
+    /// <summary>True while this person is highlighted after drinking an energy drink.</summary>
+    public bool IsRevealed => _revealTime > 0f;
+    public float RevealTimeLeft => _revealTime;
+
+    /// <summary>
+    /// Like the deer eating a mushroom in Oh Deer: for a few seconds this person glows yellow
+    /// through trees and bushes, with a big "!" and a beam of light above them.
+    /// </summary>
+    public void Reveal(float seconds)
+    {
+        _revealTime = seconds;
+
+        _revealMat ??= new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            NoDepthTest = true,                         // visible through everything
+            AlbedoColor = new Color(1f, 0.85f, 0.1f, 0.55f),
+        };
+        SetOverlay(Model, _revealMat);
+
+        if (_revealMarker == null)
+        {
+            _revealMarker = new Node3D();
+            AddChild(_revealMarker);
+
+            _revealMark = new Label3D
+            {
+                Text = "!",
+                FontSize = 220,
+                OutlineSize = 40,
+                Modulate = new Color(1f, 0.85f, 0.1f),
+                OutlineModulate = new Color(0.25f, 0.1f, 0f),
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                NoDepthTest = true,
+                Position = new Vector3(0f, 2.7f, 0f),
+            };
+            _revealMarker.AddChild(_revealMark);
+
+            _revealMarker.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.22f, Height = 16f, RadialSegments = 10, Rings = 1 },
+                MaterialOverride = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    NoDepthTest = true,
+                    AlbedoColor = new Color(1f, 0.85f, 0.1f, 0.3f),
+                },
+                Position = new Vector3(0f, 8f, 0f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
+        _revealMarker.Visible = true;
+    }
+
+    private void UpdateReveal(float d)
+    {
+        if (_revealTime <= 0f)
+            return;
+        _revealTime -= d;
+        if (_revealTime <= 0f)
+        {
+            SetOverlay(Model, null);
+            _revealMarker.Visible = false;
+            return;
+        }
+        // Pulse, and bob the "!"
+        float t = (float)Game.Instance.Now;
+        _revealMat.AlbedoColor = new Color(1f, 0.85f, 0.1f, 0.35f + 0.25f * Mathf.Sin(t * 8f));
+        _revealMark.Position = new Vector3(0f, 2.7f + 0.12f * Mathf.Sin(t * 5f), 0f);
+    }
+
+    private static void SetOverlay(Node node, Material material)
+    {
+        foreach (Node child in node.GetChildren())
+        {
+            if (child is MeshInstance3D mi)
+                mi.MaterialOverlay = material;
+            SetOverlay(child, material);
+        }
     }
 
     // ---------------------------------------------------------------- networking

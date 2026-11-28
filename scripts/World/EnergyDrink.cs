@@ -7,7 +7,7 @@ using Godot;
 /// </summary>
 public partial class EnergyDrink : Node3D
 {
-    public const float EnergyAmount = 50f;
+    public const float EnergyAmount = 35f;
 
     public bool Active { get; private set; } = true;
     public double RespawnAt;

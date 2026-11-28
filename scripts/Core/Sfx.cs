@@ -9,9 +9,12 @@ public static class Sfx
     private static AudioStreamWav _dart;
     private static AudioStreamWav _canOpen;
     private static AudioStream _snore;
+    private static AudioStreamWav _ping;
 
     public static AudioStreamWav DartShot => _dart ??= MakeDart();
     public static AudioStreamWav CanOpen => _canOpen ??= MakeCanOpen();
+    /// <summary>Alert the hunter hears when an impostor drinks (two quick bell tones).</summary>
+    public static AudioStreamWav Ping => _ping ??= MakePing();
 
     /// <summary>Your snoring recording (falls back to a generated snore if the file is missing).</summary>
     public static AudioStream Snore
@@ -48,7 +51,27 @@ public static class Sfx
         return player;
     }
 
+    /// <summary>Plays a sound that isn't positioned in 3D (UI / alerts).</summary>
+    public static void PlayUi(Node parent, AudioStream stream, float volumeDb = 0f)
+    {
+        var player = new AudioStreamPlayer { Stream = stream, VolumeDb = volumeDb };
+        parent.AddChild(player);
+        player.Finished += player.QueueFree;
+        player.Play();
+    }
+
     // ---------------------------------------------------------------- generated sounds
+
+    private static AudioStreamWav MakePing()
+    {
+        return Build(0.7f, (t, noise, state) =>
+        {
+            float f1 = Mathf.Sin(Mathf.Tau * 988f * t) * Mathf.Exp(-t * 9f);
+            float t2 = Mathf.Max(0f, t - 0.13f);
+            float f2 = t >= 0.13f ? Mathf.Sin(Mathf.Tau * 1318f * t2) * Mathf.Exp(-t2 * 7f) : 0f;
+            return (f1 + f2) * 0.45f;
+        });
+    }
 
     private static AudioStreamWav MakeDart()
     {

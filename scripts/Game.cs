@@ -9,7 +9,7 @@ using System.Collections.Generic;
 ///  IMPOSTOR mode : you are one person in a crowd of ~36 erratic NPCs. Your energy drains: grab energy
 ///                  drinks or you'll fall asleep and snore - and the AI hunter will hear it. Survive the timer.
 ///  HUNTER mode   : you are the hunter with a tranquiliser rifle. 3 AI impostors hide in the crowd.
-///                  Dart them all before the time runs out. Darting an innocent costs 20 seconds.
+///                  Dart them all before the time runs out (unlimited darts). Darting an innocent costs 45 seconds.
 /// LAN (see Game.Net.cs)
 ///  1 human hunter vs up to 4 human impostors (+ AI impostors so there are always at least 3).
 /// </summary>
@@ -23,12 +23,14 @@ public partial class Game : Node3D
 
     [Export] public float MapHalfSize = 25f;   // 50 x 50 m
     [Export] public int CrowdCount = 3;
-    [Export] public int PeoplePerCrowd = 25;  // 3 crowds x 25 = 75 NPCs
+    [Export] public int PeoplePerCrowd = 15;  // 3 crowds x 15 = 45 NPCs
     [Export] public int ImpostorCount = 3;
     [Export] public int DrinkCount = 6;
     [Export] public float ImpostorRoundSeconds = 180f;
     [Export] public float HunterRoundSeconds = 240f;
-    [Export] public float WrongDartPenalty = 20f;
+    [Export] public float WrongDartPenalty = 45f;   // seconds lost for darting an innocent NPC
+    [Export] public float RevealSeconds = 5f;       // how long a drinker stays highlighted
+    [Export] public float ImpostorStartEnergy = 0.7f; // impostors start with 70% energy
 
     public double Now { get; private set; }
     public bool IsPlaying => _state == State.Playing;
@@ -146,7 +148,7 @@ public partial class Game : Node3D
             IsPlayer = isPlayer,
             IsImpostor = isImpostor,
             UsesEnergy = isImpostor && !puppet,
-            Energy = PersonBody.MaxEnergy * _rng.RandfRange(0.75f, 1f),
+            Energy = PersonBody.MaxEnergy * ImpostorStartEnergy * _rng.RandfRange(0.8f, 1f),
             Position = position + Vector3.Up * 0.05f,
             Rotation = new Vector3(0f, _rng.RandfRange(0f, Mathf.Tau), 0f),
             NetIndex = AllPeople.Count,
@@ -179,7 +181,7 @@ public partial class Game : Node3D
             _timeLeft = ImpostorRoundSeconds;
             int crowd = _rng.RandiRange(0, CrowdCount - 1);
             _player = SpawnPerson(crowd, NearCrowd(crowd, 6f), isPlayer: true, isImpostor: true, owner: MyId);
-            _player.Energy = PersonBody.MaxEnergy;
+            _player.Energy = PersonBody.MaxEnergy * ImpostorStartEnergy;
             AttachPlayerControls(_player);
 
             // The hunter starts on the far side of the map
@@ -289,15 +291,13 @@ public partial class Game : Node3D
 
     private void UpdateImpostorMode()
     {
-        _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nHunter darts: {_hunterAI.DartsLeft}");
+        _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}");
         _hud.SetSuspicion(_hunterAI.GetSuspicion01(_player), _hunterAI.AimTarget == _player);
         _hud.SetEnergy(_player.Energy / PersonBody.MaxEnergy);
         _hud.SetPrompt(PlayerPrompt());
 
         if (_timeLeft <= 0f)
             End(true, "You stayed hidden until the end!");
-        else if (_hunterAI.DartsLeft <= 0 && _hunterAI.AimTarget == null)
-            End(true, "The hunter ran out of darts. You got away!");
     }
 
     private string PlayerPrompt()
@@ -318,14 +318,13 @@ public partial class Game : Node3D
 
     private void UpdateHunterMode()
     {
-        _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors left: {_impostorsLeft}\nDarts: {_hunterPlayer.DartsLeft}");
+        _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors left: {_impostorsLeft}");
         _hud.SetScope(_hunterPlayer.Scoped);
         _hud.SetCrosshair(!_hunterPlayer.Scoped);
+        UpdateRevealMarkers();
 
         if (_timeLeft <= 0f)
             End(false, $"Time's up! {_impostorsLeft} impostor(s) got away.");
-        else if (_hunterPlayer.DartsLeft <= 0 && _impostorsLeft > 0)
-            End(false, $"Out of darts. {_impostorsLeft} impostor(s) are still out there.");
     }
 
     private void MoveCrowds(float d)
@@ -409,8 +408,67 @@ public partial class Game : Node3D
         person.AddEnergy(EnergyDrink.EnergyAmount);
         drink.Consume(Now + _rng.RandfRange(5f, 12f));
         PlayCanSound(drink);
-        _hunterAI?.SawDrinkPickup(person);
+        OnDrinkTaken(person);
         return true;
+    }
+
+    /// <summary>
+    /// Someone drank: they're revealed for a few seconds (glow through walls, "!" and a light beam),
+    /// and the hunter gets a ping and a marker on screen - like the mushrooms in Oh Deer.
+    /// </summary>
+    private void OnDrinkTaken(PersonBody person)
+    {
+        person.Reveal(RevealSeconds);
+        _hunterAI?.RevealedAt(person);
+        if (CurrentMode == Mode.Hunter)
+        {
+            Sfx.PlayUi(this, Sfx.Ping, -2f);
+            _hud.Flash("Someone drank an energy drink!  Look for the  !", 3f);
+        }
+        else if (person == _player)
+            _hud.Flash($"You drank! The hunter can see you for {RevealSeconds:0} seconds - move!", 3f);
+    }
+
+    /// <summary>Hunter's screen markers pointing at revealed people.</summary>
+    private void UpdateRevealMarkers()
+    {
+        var markers = new List<RevealIndicator.Marker>();
+        var cam = _hunterPlayer?.Camera;
+        if (cam != null && CurrentMode == Mode.Hunter)
+        {
+            Vector2 size = GetViewport().GetVisibleRect().Size;
+            Vector2 center = size / 2f;
+            const float margin = 60f;
+            foreach (var p in AllPeople)
+            {
+                if (!p.IsRevealed || p.IsOut)
+                    continue;
+                Vector3 world = p.GlobalPosition + Vector3.Up * 2.7f;
+                bool behind = cam.IsPositionBehind(world);
+                Vector2 screen = cam.UnprojectPosition(world);
+                if (behind)
+                    screen = size - screen; // flip so the arrow points the right way
+                bool onScreen = !behind && screen.X > margin && screen.X < size.X - margin
+                                && screen.Y > margin && screen.Y < size.Y - margin;
+                Vector2 dir = (screen - center).LengthSquared() > 1f ? (screen - center).Normalized() : Vector2.Down;
+                if (!onScreen)
+                {
+                    // Push the marker to the screen edge in that direction
+                    float sx = Mathf.Abs(dir.X) > 0.0001f ? (center.X - margin) / Mathf.Abs(dir.X) : float.MaxValue;
+                    float sy = Mathf.Abs(dir.Y) > 0.0001f ? (center.Y - margin) / Mathf.Abs(dir.Y) : float.MaxValue;
+                    screen = center + dir * Mathf.Min(sx, sy);
+                }
+                markers.Add(new RevealIndicator.Marker
+                {
+                    Position = screen,
+                    OnScreen = onScreen,
+                    Direction = dir,
+                    Distance = p.GlobalPosition.DistanceTo(_hunterPlayer.GlobalPosition),
+                    Alpha = Mathf.Clamp(p.RevealTimeLeft, 0f, 1f),
+                });
+            }
+        }
+        _hud.SetRevealMarkers(markers);
     }
 
     private void PlayCanSound(EnergyDrink drink)

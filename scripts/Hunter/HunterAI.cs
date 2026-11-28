@@ -23,9 +23,7 @@ public partial class HunterAI : CharacterBody3D
     [Export] public float InvestigateThreshold = 0.9f;
     [Export] public float AimSeconds = 1.5f;
     [Export] public float MaxShotDistance = 28f;
-    [Export] public int Darts = 8;
 
-    public int DartsLeft { get; private set; }
     public PersonBody AimTarget => _state == State.Aim ? _target : null;
 
     private readonly Dictionary<PersonBody, float> _suspicion = new();
@@ -47,7 +45,6 @@ public partial class HunterAI : CharacterBody3D
     public override void _Ready()
     {
         AddToGroup("hunter");
-        DartsLeft = Darts;
         CollisionLayer = Layers.Hunter;
         CollisionMask = Layers.World | Layers.People;
         _rng = new RandomNumberGenerator();
@@ -101,13 +98,20 @@ public partial class HunterAI : CharacterBody3D
         }
     }
 
-    /// <summary>Someone picked up an energy drink - suspicious if she saw it.</summary>
-    public void SawDrinkPickup(PersonBody person)
+    /// <summary>
+    /// Someone drank an energy drink: they're revealed, so she knows where they are and heads there.
+    /// She still needs to see them act strangely (or stay revealed) to be sure enough to fire.
+    /// </summary>
+    public void RevealedAt(PersonBody person)
     {
-        if (!CanSee(person))
-            return;
-        _suspicion[person] = _suspicion.GetValueOrDefault(person) + 1.6f;
+        _suspicion[person] = Mathf.Max(_suspicion.GetValueOrDefault(person), InvestigateThreshold + 0.8f);
         _lastKnown[person] = person.GlobalPosition;
+        if (_state != State.Aim && _state != State.Recover)
+        {
+            _target = person;
+            _state = State.Hunt;
+            _stateTime = 12f;
+        }
     }
 
     public override void _PhysicsProcess(double delta)
@@ -175,6 +179,8 @@ public partial class HunterAI : CharacterBody3D
         foreach (var person in Game.Instance.AllPeople)
         {
             _suspicion.TryGetValue(person, out float s);
+            if (person.IsRevealed)
+                _lastKnown[person] = person.GlobalPosition; // she can see the beam
             if (person.IsOut)
                 s = 0f;
             else if (CanSee(person))
@@ -182,6 +188,8 @@ public partial class HunterAI : CharacterBody3D
                 float dist = person.GlobalPosition.DistanceTo(GlobalPosition);
                 float clarity = 1f - Mathf.Clamp(dist / ViewDistance, 0f, 1f) * 0.6f;
                 float clue = person.IsAsleep ? 1.5f : person.Unnaturalness; // napping in the open = obvious
+                if (person.IsRevealed)
+                    clue = Mathf.Max(clue, 1.2f); // glowing and with a "!" over their head
                 s += (clue * clarity - 0.15f) * d;
             }
             else
@@ -212,7 +220,7 @@ public partial class HunterAI : CharacterBody3D
         _stateTime -= d;
         PersonBody suspect = MostSuspicious(out float level);
 
-        if (_state != State.Aim && _state != State.Recover && DartsLeft > 0 && suspect != null)
+        if (_state != State.Aim && _state != State.Recover && suspect != null)
         {
             bool inRange = suspect.GlobalPosition.DistanceTo(GlobalPosition) < MaxShotDistance;
             if (level >= LockThreshold && CanSee(suspect) && inRange)
@@ -317,7 +325,6 @@ public partial class HunterAI : CharacterBody3D
 
     private void Fire()
     {
-        DartsLeft--;
         Vector3 from = _model.Muzzle.GlobalPosition;
         Vector3 aim = AimPoint(_target);
         float dist = from.DistanceTo(aim);
