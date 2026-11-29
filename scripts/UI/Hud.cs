@@ -9,6 +9,8 @@ public partial class Hud : CanvasLayer
     private Control _lobby;
     private Control _game;
     private Control _end;
+    private SettingsPanel _settings;
+    private Control _returnTo;
 
     // menu
     private Label _menuNotice;
@@ -23,6 +25,7 @@ public partial class Hud : CanvasLayer
     private OptionButton _hunterPick;
     private Label _hunterText;
     private Button _startBtn;
+    private Button _lobbySettingsBtn;
     private readonly List<long> _pickChoices = new();
     private string _pickSignature = "";
 
@@ -66,10 +69,28 @@ public partial class Hud : CanvasLayer
         BuildLobby();
         BuildGameHud();
         BuildEnd();
+        _settings = new SettingsPanel { Visible = false };
+        AddChild(_settings);
+        _settings.Closed += () =>
+        {
+            _settings.Visible = false;
+            if (_returnTo != null)
+                _returnTo.Visible = true;
+        };
         ShowMenu();
     }
 
     // ================================================================ public API
+
+    /// <summary>Open the Game settings screen; Back returns to the screen it was opened from.</summary>
+    public void ShowSettings()
+    {
+        _returnTo = _lobby.Visible ? _lobby : _menu;
+        _menu.Visible = false;
+        _lobby.Visible = false;
+        _settings.Refresh();
+        _settings.Visible = true;
+    }
 
     public void ShowMenu()
     {
@@ -113,6 +134,7 @@ public partial class Hud : CanvasLayer
         _hunterPick.Visible = isHost;
         _hunterText.Visible = !isHost;
         _startBtn.Visible = isHost;
+        _lobbySettingsBtn.Visible = isHost; // the host's settings are the ones used
         _startBtn.Disabled = ids.Length < 2;
         _startBtn.Text = ids.Length < 2 ? "Waiting for players..." : "START";
 
@@ -235,19 +257,23 @@ public partial class Hud : CanvasLayer
         impostorBtn.Pressed += () => StartRequested?.Invoke(Game.Mode.Impostor);
         box.AddChild(impostorBtn);
         box.AddChild(MakeLabel("Hide in the crowd until the timer ends. The crowd moves erratically - so must you.\n" +
-                               "Energy drains fast: a can (E) fills you up, but marks where you drank for 2 s. Run dry and you SNORE.", 15,
+                               "Energy drains fast: drink a can (E) - but drinking sets off a beacon. Run dry and you SNORE.", 15,
             new Color(0.8f, 0.8f, 0.75f)));
 
         var hunterBtn = MakeButton("Play as the HUNTER");
         hunterBtn.Pressed += () => StartRequested?.Invoke(Game.Mode.Hunter);
         box.AddChild(hunterBtn);
         box.AddChild(MakeLabel("3 impostors hide in the crowd. Put them to sleep with your tranquiliser rifle.\n" +
-                               "Drink spots light up for 2 s, snorers flash red. One dart every 3 s; an innocent costs 45 s.", 15,
+                               "Drinkers set off a beacon, snorers flash red. Darting an innocent costs 45 s.", 15,
             new Color(0.8f, 0.8f, 0.75f)));
 
         var lanBtn = MakeButton("Multiplayer (LAN)");
         lanBtn.Pressed += () => MultiplayerRequested?.Invoke();
         box.AddChild(lanBtn);
+
+        var settingsBtn = MakeButton("Game settings");
+        settingsBtn.Pressed += ShowSettings;
+        box.AddChild(settingsBtn);
 
         var quitBtn = MakeButton("Quit");
         quitBtn.Pressed += () => GetTree().Quit();
@@ -322,6 +348,10 @@ public partial class Hud : CanvasLayer
         _startBtn = MakeButton("START");
         _startBtn.Pressed += () => LobbyStartRequested?.Invoke();
         room.AddChild(_startBtn);
+
+        _lobbySettingsBtn = MakeButton("Game settings");
+        _lobbySettingsBtn.Pressed += ShowSettings;
+        room.AddChild(_lobbySettingsBtn);
 
         var leaveBtn = MakeButton("Leave");
         leaveBtn.Pressed += () => LeaveRequested?.Invoke();

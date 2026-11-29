@@ -31,6 +31,8 @@ public static class NetSession
     public static long Seed;
     public static long HunterPeer;
     public static long[] ImpostorPeers = System.Array.Empty<long>();
+    /// <summary>The host's game settings for the current match.</summary>
+    public static GameSettings MatchSettings;
 
     /// <summary>Message to show on the main menu (e.g. "The host left").</summary>
     public static string Notice = "";

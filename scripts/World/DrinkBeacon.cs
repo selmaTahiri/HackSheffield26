@@ -1,13 +1,15 @@
 using Godot;
 
 /// <summary>
-/// Left behind at the exact spot where an impostor drank an energy drink (like the mushrooms in Oh Deer).
-/// It does NOT follow the drinker: it shows where they WERE, for a couple of seconds, through trees and bushes.
+/// Appears where an impostor drank an energy drink (like the mushrooms in Oh Deer), through trees and bushes.
+/// Depending on the settings it stays on the spot where they drank, or follows the drinker for a while.
 /// A glowing yellow silhouette, a ring on the ground, a beam of light and a big "!".
 /// </summary>
 public partial class DrinkBeacon : Node3D
 {
     public float Seconds = 2f;
+    /// <summary>If set, the beacon follows this person (settings: "Follows the drinker").</summary>
+    public PersonBody Follow;
     public float TimeLeft { get; private set; }
 
     private StandardMaterial3D _ghostMat;
@@ -72,6 +74,8 @@ public partial class DrinkBeacon : Node3D
     public override void _Process(double delta)
     {
         float d = (float)delta;
+        if (Follow != null && IsInstanceValid(Follow))
+            GlobalPosition = new Vector3(Follow.GlobalPosition.X, 0f, Follow.GlobalPosition.Z);
         TimeLeft -= d;
         if (TimeLeft <= 0f)
         {

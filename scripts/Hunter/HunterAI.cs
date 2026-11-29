@@ -115,6 +115,12 @@ public partial class HunterAI : CharacterBody3D
         }
     }
 
+    /// <summary>The beacon is following this drinker: she knows where they are right now.</summary>
+    public void TrackRevealed(PersonBody person)
+    {
+        _lastKnown[person] = person.GlobalPosition;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         float d = (float)delta;

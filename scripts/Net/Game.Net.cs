@@ -272,12 +272,13 @@ public partial class Game
         long[] impostors = ids.Where(id => id != hunter).ToArray();
         long seed = rng.Randi();
         Multiplayer.MultiplayerPeer.RefuseNewConnections = true;
-        Rpc(MethodName.RpcPrepareMatch, seed, hunter, impostors);
+        Rpc(MethodName.RpcPrepareMatch, seed, hunter, impostors, GameSettings.Saved.ToArray());
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void RpcPrepareMatch(long seed, long hunter, long[] impostors)
+    private void RpcPrepareMatch(long seed, long hunter, long[] impostors, float[] settings)
     {
+        NetSession.MatchSettings = GameSettings.FromArray(settings); // everyone plays with the host's rules
         NetSession.Seed = seed;
         NetSession.HunterPeer = hunter;
         NetSession.ImpostorPeers = impostors;
@@ -320,7 +321,7 @@ public partial class Game
         var hunterStart = new Vector3(0f, 0.1f, MapHalfSize - 5f);
         if (CurrentMode == Mode.Hunter)
         {
-            _hunterPlayer = new HunterPlayer { Position = hunterStart };
+            _hunterPlayer = new HunterPlayer { Position = hunterStart, ShotCooldown = Settings.HunterReload };
             AddChild(_hunterPlayer);
             HunterNode = _hunterPlayer;
         }
@@ -716,12 +717,12 @@ public partial class Game
         var drink = _drinks[drinkIndex];
         if (!drink.Active)
             return;
-        drink.Consume(Now + _rng.RandfRange(5f, 12f));
+        drink.Consume(Now + DrinkRespawnDelay());
         PlayCanSound(drink);
 
         var person = AllPeople[personIndex];
         if (!person.IsPuppet && person.UsesEnergy)
-            person.AddEnergy(EnergyDrink.EnergyAmount);
+            person.AddEnergy(PersonBody.MaxEnergy * Settings.RefillFraction);
         else
             person.Model.PlayDrink();
         OnDrinkTaken(person);

@@ -29,8 +29,10 @@ public partial class Game : Node3D
     [Export] public float ImpostorRoundSeconds = 180f;
     [Export] public float HunterRoundSeconds = 240f;
     [Export] public float WrongDartPenalty = 45f;   // seconds lost for darting an innocent NPC
-    [Export] public float RevealSeconds = 2f;       // how long the beacon stays where someone drank
     [Export] public float ImpostorStartEnergy = 0.7f; // impostors start with 70% energy
+
+    /// <summary>Rules for this round: your saved settings, or the host's in a LAN game.</summary>
+    public GameSettings Settings => _netWorld && NetSession.MatchSettings != null ? NetSession.MatchSettings : GameSettings.Saved;
 
     public double Now { get; private set; }
     public bool IsPlaying => _state == State.Playing;
@@ -191,7 +193,7 @@ public partial class Game : Node3D
             away.Y = 0f;
             if (away.Length() < 1f)
                 away = new Vector3(1f, 0f, 0f);
-            _hunterAI = new HunterAI { Position = ClampToMap(away.Normalized() * (MapHalfSize - 6f)) };
+            _hunterAI = new HunterAI { Position = ClampToMap(away.Normalized() * (MapHalfSize - 6f)), ReloadSeconds = Settings.HunterReload };
             AddChild(_hunterAI);
             _hunterAI.LookAt(Vector3.Zero, Vector3.Up);
             HunterNode = _hunterAI;
@@ -207,7 +209,7 @@ public partial class Game : Node3D
                 int crowd = i % CrowdCount;
                 _impostors.Add(SpawnPerson(crowd, NearCrowd(crowd, 6f), isPlayer: false, isImpostor: true, owner: MyId));
             }
-            _hunterPlayer = new HunterPlayer { Position = new Vector3(0f, 0.1f, MapHalfSize - 5f) };
+            _hunterPlayer = new HunterPlayer { Position = new Vector3(0f, 0.1f, MapHalfSize - 5f), ShotCooldown = Settings.HunterReload };
             AddChild(_hunterPlayer);
             HunterNode = _hunterPlayer;
 
@@ -286,6 +288,7 @@ public partial class Game : Node3D
             return;
 
         _timeLeft -= d;
+        TrackFollowedDrinkers();
         if (CurrentMode == Mode.Impostor)
             UpdateImpostorMode();
         else
@@ -408,8 +411,8 @@ public partial class Game : Node3D
             return true;
         }
 
-        person.AddEnergy(EnergyDrink.EnergyAmount);
-        drink.Consume(Now + _rng.RandfRange(5f, 12f));
+        person.AddEnergy(PersonBody.MaxEnergy * Settings.RefillFraction);
+        drink.Consume(Now + DrinkRespawnDelay());
         PlayCanSound(drink);
         OnDrinkTaken(person);
         return true;
@@ -421,8 +424,10 @@ public partial class Game : Node3D
     /// </summary>
     private void OnDrinkTaken(PersonBody person)
     {
+        var s = Settings;
+        bool follows = s.Beacon == GameSettings.BeaconMode.FollowDrinker;
         Vector3 spot = new Vector3(person.GlobalPosition.X, 0f, person.GlobalPosition.Z);
-        var beacon = new DrinkBeacon { Seconds = RevealSeconds, Position = spot };
+        var beacon = new DrinkBeacon { Seconds = s.BeaconSeconds, Position = spot, Follow = follows ? person : null };
         AddChild(beacon);
         _beacons.Add(beacon);
 
@@ -433,7 +438,9 @@ public partial class Game : Node3D
             _hud.Flash("Someone drank an energy drink!  Look for the  !", 3f);
         }
         else if (person == _player)
-            _hud.Flash("You drank! The hunter saw where - move away!", 3f);
+            _hud.Flash(follows
+                ? $"You drank! The hunter can see you for {s.BeaconSeconds:0.#} s - blend in!"
+                : "You drank! The hunter saw where - move away!", 3f);
     }
 
     /// <summary>Hunter's screen markers pointing at the drink beacons.</summary>
@@ -651,6 +658,25 @@ public partial class Game : Node3D
             p = RandomPointInMap(_rng, 6f);
         }
         return p;
+    }
+
+    /// <summary>When a drunk can comes back: around the "New can appears after" setting.</summary>
+    private float DrinkRespawnDelay()
+    {
+        float avg = Settings.DrinkRespawn;
+        return _rng.RandfRange(avg * 0.7f, avg * 1.3f);
+    }
+
+    /// <summary>While a beacon follows a drinker, the AI hunter keeps track of where they are.</summary>
+    private void TrackFollowedDrinkers()
+    {
+        if (_hunterAI == null)
+            return;
+        foreach (var b in _beacons)
+        {
+            if (IsInstanceValid(b) && b.TimeLeft > 0f && b.Follow != null && IsInstanceValid(b.Follow))
+                _hunterAI.TrackRevealed(b.Follow);
+        }
     }
 
     private string ReloadText()

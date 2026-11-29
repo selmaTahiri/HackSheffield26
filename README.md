@@ -58,10 +58,11 @@ You are one person in the crowd. Survive until the timer ends.
 - Win if the timer ends. Lose if you get darted. She has unlimited darts.
 
 ### Energy drinks give away where you were
-There are 10 cans on the map, and a can **fills your whole energy bar** (impostors start at 70% and drain fast).
-But the moment you drink, a **beacon appears on that spot for 2 seconds**: a glowing yellow silhouette,
+There are 10 cans on the map, and a can **fills your whole energy bar** by default (impostors start at 70%
+and drain fast). But the moment you drink, a **beacon appears on that spot for 2 seconds**: a glowing yellow silhouette,
 a ring, a beam of light and a big **!**, visible through walls (like the deer eating a mushroom in Oh Deer).
 It stays where you drank - it doesn't follow you - so drink, then get lost in the crowd.
+(In **Game settings** you can make it follow the drinker instead, and change the refill amount.)
 The hunter hears a ping and gets a marker pointing at the spot, even off-screen. The AI hunter heads there.
 
 ### Play as the HUNTER
@@ -104,6 +105,18 @@ In a LAN game:
 **Test it alone on one computer:** in Godot, **Debug > Customize Run Instances...** > tick
 **Enable Multiple Instances** and set 2 or 3 > OK. Press F5: several game windows open.
 Host in one window, and join from the others with the IP `127.0.0.1`.
+
+## Game settings
+Main menu > **Game settings** (the host also has the button in the LAN lobby). Changes are saved on your
+computer. In LAN games the host's settings are used for everyone.
+
+| Setting | Options | Default |
+|---|---|---|
+| Drink beacon | **Shows where they drank** (stays on the spot for 2 s) or **Follows the drinker** | Shows where they drank |
+| Follow time | 1 - 10 s (only when the beacon follows) | 3 s |
+| Energy drink refill | 50%, 75% or 100% of the bar | 100% |
+| Hunter reload time | 0.5 - 6 s between darts (AI and player hunter) | 3 s |
+| New can appears after | 2 - 30 s after a can is drunk | 8 s |
 
 ## Controls
 Keys are physical positions, so on AZERTY they automatically become **Z Q S D**.

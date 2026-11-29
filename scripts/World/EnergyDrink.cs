@@ -7,7 +7,6 @@ using Godot;
 /// </summary>
 public partial class EnergyDrink : Node3D
 {
-    public const float EnergyAmount = PersonBody.MaxEnergy; // a can fills the whole bar
 
     public bool Active { get; private set; } = true;
     public double RespawnAt;
