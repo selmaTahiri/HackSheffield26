@@ -29,7 +29,7 @@ public partial class Game : Node3D
     [Export] public float ImpostorRoundSeconds = 180f;
     [Export] public float HunterRoundSeconds = 240f;
     [Export] public float WrongDartPenalty = 45f;   // seconds lost for darting an innocent NPC
-    [Export] public float RevealSeconds = 5f;       // how long a drinker stays highlighted
+    [Export] public float RevealSeconds = 2.5f;     // how long a drinker stays highlighted
     [Export] public float ImpostorStartEnergy = 0.7f; // impostors start with 70% energy
 
     public double Now { get; private set; }
@@ -54,6 +54,7 @@ public partial class Game : Node3D
     private PersonBody _player;
     private HunterAI _hunterAI;
     private HunterPlayer _hunterPlayer;
+    private CameraRig _rig;
     private int _impostorsLeft;
     private readonly List<PersonBody> _impostors = new();
 
@@ -222,6 +223,7 @@ public partial class Game : Node3D
         var rig = new CameraRig { Target = body };
         AddChild(rig);
         body.AddChild(new PlayerController { Rig = rig });
+        _rig = rig;
     }
 
     private void End(bool win, string text)
@@ -426,7 +428,7 @@ public partial class Game : Node3D
             _hud.Flash("Someone drank an energy drink!  Look for the  !", 3f);
         }
         else if (person == _player)
-            _hud.Flash($"You drank! The hunter can see you for {RevealSeconds:0} seconds - move!", 3f);
+            _hud.Flash($"You drank! The hunter can see you for {RevealSeconds:0.#} seconds - move!", 3f);
     }
 
     /// <summary>Hunter's screen markers pointing at revealed people.</summary>

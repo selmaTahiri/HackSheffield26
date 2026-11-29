@@ -46,6 +46,7 @@ public partial class PersonBody : CharacterBody3D
     [Export] public float DrainIdle = 1.4f;
     [Export] public float SleepSeconds = 3f;
     [Export] public float EnergyAfterNap = 25f;
+    [Export] public float SleepHighlightSeconds = 1f; // red flash through walls when an impostor dozes off
 
     // ---- State ----
     public bool IsAsleep { get; private set; }
@@ -71,6 +72,8 @@ public partial class PersonBody : CharacterBody3D
     private StandardMaterial3D _revealMat;
     private Node3D _revealMarker;
     private Label3D _revealMark;
+    private float _sleepFlashTime;
+    private StandardMaterial3D _sleepFlashMat;
     private AudioStreamPlayer3D _snorePlayer;
 
     // behaviour tracking
@@ -190,6 +193,7 @@ public partial class PersonBody : CharacterBody3D
         if (snore)
         {
             StartSnore(volumeDb: 6f);
+            FlashAsleep(SleepHighlightSeconds);
             Game.Instance.OnSnore(this);
         }
     }
@@ -254,8 +258,9 @@ public partial class PersonBody : CharacterBody3D
         MoveIntent = Vector3.Zero;
         SetLyingShape(true);
         StopSnore();
-        // One soft snore, so it sounds different from the loud "out of energy" alarm
-        Sfx.PlayAt(this, Sfx.Snore, GlobalPosition + Vector3.Up * 0.4f, volumeDb: -10f, unitSize: 5f, maxDistance: 40f);
+        // Snoring is only for impostors (the "players"). Darted innocent NPCs sleep silently.
+        if (IsImpostor)
+            Sfx.PlayAt(this, Sfx.Snore, GlobalPosition + Vector3.Up * 0.4f, volumeDb: -10f, unitSize: 5f, maxDistance: 40f);
         Darted?.Invoke(this);
     }
 
@@ -377,14 +382,38 @@ public partial class PersonBody : CharacterBody3D
         _revealMarker.Visible = true;
     }
 
+    /// <summary>
+    /// An impostor dozed off from lack of energy: their sleeping body flashes red through trees
+    /// and bushes for a moment, giving the hunter a direction to go with the snoring.
+    /// </summary>
+    public void FlashAsleep(float seconds)
+    {
+        _sleepFlashTime = seconds;
+        _sleepFlashMat ??= new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            NoDepthTest = true,
+            AlbedoColor = new Color(1f, 0.1f, 0.08f, 0.65f),
+        };
+        SetOverlay(Model, _sleepFlashMat);
+    }
+
     private void UpdateReveal(float d)
     {
+        if (_sleepFlashTime > 0f)
+        {
+            _sleepFlashTime -= d;
+            if (_sleepFlashTime <= 0f)
+                SetOverlay(Model, _revealTime > 0f ? _revealMat : null);
+        }
+
         if (_revealTime <= 0f)
             return;
         _revealTime -= d;
         if (_revealTime <= 0f)
         {
-            SetOverlay(Model, null);
+            SetOverlay(Model, _sleepFlashTime > 0f ? _sleepFlashMat : null);
             _revealMarker.Visible = false;
             return;
         }
@@ -459,6 +488,7 @@ public partial class PersonBody : CharacterBody3D
     public void PlayRemoteSnore()
     {
         StartSnore(volumeDb: 6f);
+        FlashAsleep(SleepHighlightSeconds);
         _remoteSnoreTimer = SleepSeconds;
     }
 

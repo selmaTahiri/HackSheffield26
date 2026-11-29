@@ -45,8 +45,8 @@ strolling and walking fast. Impostors look exactly the same.
 You are one person in the crowd. Survive until the timer ends.
 - Your **energy bar** drains (faster when sprinting). Walk up to an **energy drink** on the ground
   and press **E** to drink it.
-- If your energy hits 0 you **fall asleep for 3 seconds and snore**. The hunter hears it from across
-  the map and comes running.
+- If your energy hits 0 you **fall asleep for 3 seconds and snore**, and your sleeping body **flashes red
+  through the trees for 1 second**. The hunter hears it from across the map and comes running.
 - The hunter can't tell who you are. She notices:
   - snoring
   - anyone picking up a can in front of her
@@ -58,7 +58,7 @@ You are one person in the crowd. Survive until the timer ends.
 - Win if the timer ends. Lose if you get darted. She has unlimited darts.
 
 ### Energy drinks reveal you
-Drinking a can refills 35 energy (impostors start at 70% and drain fast). But for **5 seconds** the drinker
+Drinking a can refills 35 energy (impostors start at 70% and drain fast). But for **2.5 seconds** the drinker
 **glows yellow through walls**, with a big **!** and a beam of light above them (like the deer eating a
 mushroom in Oh Deer). The hunter hears a ping and gets a marker pointing at them, even off-screen.
 The AI hunter heads straight there. Pick your moment!
@@ -69,7 +69,7 @@ they head straight for them, they sometimes forget and fall asleep snoring, and 
 keep your scope on them.
 Dart all 3 before the time runs out. Darts are unlimited (1.2 s between shots), but darting an innocent
 person costs 45 seconds.
-Darted people fall asleep for the rest of the round.
+Darted people fall asleep for the rest of the round. Darted innocent NPCs sleep silently; only impostors snore.
 
 ## LAN multiplayer (same Wi-Fi / network)
 1 hunter vs up to 4 impostors (5 players). AI impostors are added so there are always at least 3 impostors.
@@ -94,6 +94,10 @@ In a LAN game:
 - against a human hunter there is no suspicion bar. "SHE IS AIMING AT YOU" appears when her scope is on you
 - the hunter wins when every impostor (human and AI) is asleep. The impostors win if the timer ends
   Darts are unlimited. Darting an innocent person costs 45 seconds
+- when an impostor runs out of energy, their sleeping body flashes **red through walls for 1 second**
+  (along with the snore), so the hunter knows which way to go. Darted innocent people don't snore
+- **spectator mode:** once you're darted, after a moment the camera follows the impostors still awake or the
+  hunter. **Left click** = next, **right click** = previous
 - at the end, the host can start the next round or go back to the lobby
 
 **Test it alone on one computer:** in Godot, **Debug > Customize Run Instances...** > tick

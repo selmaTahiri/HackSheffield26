@@ -456,10 +456,10 @@ public partial class Game
             _sendTimer = SendInterval;
             SendStates();
         }
-        UpdateNetHud();
+        UpdateNetHud(d);
     }
 
-    private void UpdateNetHud()
+    private void UpdateNetHud(float d)
     {
         int awake = _impostors.Count(p => !p.IsOut);
         if (CurrentMode == Mode.Hunter)
@@ -471,6 +471,11 @@ public partial class Game
             return;
         }
         _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors awake: {awake}");
+        if (_player != null && _player.IsOut)
+        {
+            UpdateSpectator(d);
+            return;
+        }
         if (_player != null)
         {
             _hud.SetEnergy(_player.Energy / PersonBody.MaxEnergy);
@@ -478,6 +483,67 @@ public partial class Game
             _hud.SetWarning(_hunterAiming && _hunterScopedIndex == _player.NetIndex && !_player.IsOut);
         }
     }
+
+    // ================================================================ spectator
+
+    private bool _spectating;
+    private int _spectateIndex;
+    private float _spectateDelay = 2.5f;
+
+    /// <summary>
+    /// Darted impostors watch the rest of the round: the camera follows the impostors still awake
+    /// (players and AI) or the hunter. Left click = next, right click = previous.
+    /// </summary>
+    private void UpdateSpectator(float d)
+    {
+        _hud.SetWarning(false);
+        _hud.SetBarsVisible(false);
+
+        // Stay on your own sleeping body for a moment first
+        if (!_spectating)
+        {
+            _spectateDelay -= d;
+            _hud.SetPrompt("You've been darted... Zzz");
+            if (_spectateDelay > 0f)
+                return;
+            _spectating = true;
+        }
+
+        var targets = SpectateTargets();
+        if (targets.Count == 0 || _rig == null)
+            return;
+
+        if (Input.MouseMode == Input.MouseModeEnum.Captured && CanShoot)
+        {
+            if (Input.IsActionJustPressed("shoot"))
+                _spectateIndex++;
+            else if (Input.IsActionJustPressed("aim"))
+                _spectateIndex--;
+        }
+        _spectateIndex = ((_spectateIndex % targets.Count) + targets.Count) % targets.Count;
+
+        var (node, label) = targets[_spectateIndex];
+        _rig.Target = node;
+        _hud.SetPrompt($"SPECTATING:  {label}     (left click: next  |  right click: previous)");
+    }
+
+    /// <summary>Who you can watch: impostors still awake (with names for real players), then the hunter.</summary>
+    private List<(Node3D node, string label)> SpectateTargets()
+    {
+        var list = new List<(Node3D, string)>();
+        foreach (var p in _impostors)
+        {
+            if (p == _player || p.IsOut)
+                continue;
+            list.Add((p, IsAiImpostor(p) ? "AI impostor" : NetSession.NameOf(p.OwnerPeer)));
+        }
+        if (HunterNode != null)
+            list.Add((HunterNode, $"{NetSession.NameOf(_hunterPeer)} (the hunter)"));
+        return list;
+    }
+
+    /// <summary>Human impostors are spawned first, AI impostors after them (same order on every computer).</summary>
+    private bool IsAiImpostor(PersonBody p) => _impostors.IndexOf(p) >= NetSession.ImpostorPeers.Length;
 
     // ================================================================ state sync (unreliable, 20 per second)
 
