@@ -9,9 +9,11 @@ public partial class HunterPlayer : CharacterBody3D
     [Export] public float WalkSpeed = 2.4f;
     [Export] public float SprintSpeed = 5.4f;
     [Export] public float Sensitivity = 0.0025f;
-    [Export] public float ShotCooldown = 1.2f;
+    [Export] public float ShotCooldown = 3f;   // seconds between two darts
 
     public bool Scoped { get; private set; }
+    /// <summary>Seconds until the next dart can be fired (0 = ready).</summary>
+    public float ReloadLeft => Mathf.Max(0f, _cooldown);
     /// <summary>The person currently under the crosshair while scoped (null if none).</summary>
     public PersonBody ScopedTarget { get; private set; }
     public float Pitch => _pitch;

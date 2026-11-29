@@ -464,7 +464,7 @@ public partial class Game
         int awake = _impostors.Count(p => !p.IsOut);
         if (CurrentMode == Mode.Hunter)
         {
-            _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors awake: {awake}");
+            _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors awake: {awake}\n{ReloadText()}");
             _hud.SetScope(_hunterPlayer.Scoped);
             _hud.SetCrosshair(!_hunterPlayer.Scoped);
             UpdateRevealMarkers();

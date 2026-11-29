@@ -235,14 +235,14 @@ public partial class Hud : CanvasLayer
         impostorBtn.Pressed += () => StartRequested?.Invoke(Game.Mode.Impostor);
         box.AddChild(impostorBtn);
         box.AddChild(MakeLabel("Hide in the crowd until the timer ends. The crowd moves erratically - so must you.\n" +
-                               "Your energy drains fast: drink cans (E) - but drinking lights you up for 2.5 s. Run dry and you SNORE.", 15,
+                               "Energy drains fast: a can (E) fills you up, but marks where you drank for 2 s. Run dry and you SNORE.", 15,
             new Color(0.8f, 0.8f, 0.75f)));
 
         var hunterBtn = MakeButton("Play as the HUNTER");
         hunterBtn.Pressed += () => StartRequested?.Invoke(Game.Mode.Hunter);
         box.AddChild(hunterBtn);
         box.AddChild(MakeLabel("3 impostors hide in the crowd. Put them to sleep with your tranquiliser rifle.\n" +
-                               "Drinkers light up for 2.5 s, snorers flash red. Unlimited darts, but an innocent costs 45 s.", 15,
+                               "Drink spots light up for 2 s, snorers flash red. One dart every 3 s; an innocent costs 45 s.", 15,
             new Color(0.8f, 0.8f, 0.75f)));
 
         var lanBtn = MakeButton("Multiplayer (LAN)");

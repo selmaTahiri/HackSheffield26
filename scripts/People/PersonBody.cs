@@ -66,12 +66,6 @@ public partial class PersonBody : CharacterBody3D
     private float _netSpeed;
     private bool _hasNetState;
     private float _remoteSnoreTimer;
-
-    // Reveal (after drinking): glow through walls + "!" + light beam
-    private float _revealTime;
-    private StandardMaterial3D _revealMat;
-    private Node3D _revealMarker;
-    private Label3D _revealMark;
     private float _sleepFlashTime;
     private StandardMaterial3D _sleepFlashMat;
     private AudioStreamPlayer3D _snorePlayer;
@@ -324,63 +318,7 @@ public partial class PersonBody : CharacterBody3D
         Unnaturalness = Mathf.Lerp(Unnaturalness, u, 1f - Mathf.Exp(-3f * d));
     }
 
-    // ---------------------------------------------------------------- reveal
-
-    /// <summary>True while this person is highlighted after drinking an energy drink.</summary>
-    public bool IsRevealed => _revealTime > 0f;
-    public float RevealTimeLeft => _revealTime;
-
-    /// <summary>
-    /// Like the deer eating a mushroom in Oh Deer: for a few seconds this person glows yellow
-    /// through trees and bushes, with a big "!" and a beam of light above them.
-    /// </summary>
-    public void Reveal(float seconds)
-    {
-        _revealTime = seconds;
-
-        _revealMat ??= new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            NoDepthTest = true,                         // visible through everything
-            AlbedoColor = new Color(1f, 0.85f, 0.1f, 0.55f),
-        };
-        SetOverlay(Model, _revealMat);
-
-        if (_revealMarker == null)
-        {
-            _revealMarker = new Node3D();
-            AddChild(_revealMarker);
-
-            _revealMark = new Label3D
-            {
-                Text = "!",
-                FontSize = 220,
-                OutlineSize = 40,
-                Modulate = new Color(1f, 0.85f, 0.1f),
-                OutlineModulate = new Color(0.25f, 0.1f, 0f),
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                NoDepthTest = true,
-                Position = new Vector3(0f, 2.7f, 0f),
-            };
-            _revealMarker.AddChild(_revealMark);
-
-            _revealMarker.AddChild(new MeshInstance3D
-            {
-                Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.22f, Height = 16f, RadialSegments = 10, Rings = 1 },
-                MaterialOverride = new StandardMaterial3D
-                {
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                    NoDepthTest = true,
-                    AlbedoColor = new Color(1f, 0.85f, 0.1f, 0.3f),
-                },
-                Position = new Vector3(0f, 8f, 0f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
-        }
-        _revealMarker.Visible = true;
-    }
+    // ---------------------------------------------------------------- red flash when dozing off
 
     /// <summary>
     /// An impostor dozed off from lack of energy: their sleeping body flashes red through trees
@@ -401,26 +339,11 @@ public partial class PersonBody : CharacterBody3D
 
     private void UpdateReveal(float d)
     {
-        if (_sleepFlashTime > 0f)
-        {
-            _sleepFlashTime -= d;
-            if (_sleepFlashTime <= 0f)
-                SetOverlay(Model, _revealTime > 0f ? _revealMat : null);
-        }
-
-        if (_revealTime <= 0f)
+        if (_sleepFlashTime <= 0f)
             return;
-        _revealTime -= d;
-        if (_revealTime <= 0f)
-        {
-            SetOverlay(Model, _sleepFlashTime > 0f ? _sleepFlashMat : null);
-            _revealMarker.Visible = false;
-            return;
-        }
-        // Pulse, and bob the "!"
-        float t = (float)Game.Instance.Now;
-        _revealMat.AlbedoColor = new Color(1f, 0.85f, 0.1f, 0.35f + 0.25f * Mathf.Sin(t * 8f));
-        _revealMark.Position = new Vector3(0f, 2.7f + 0.12f * Mathf.Sin(t * 5f), 0f);
+        _sleepFlashTime -= d;
+        if (_sleepFlashTime <= 0f)
+            SetOverlay(Model, null);
     }
 
     private static void SetOverlay(Node node, Material material)

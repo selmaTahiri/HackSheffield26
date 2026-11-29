@@ -25,11 +25,11 @@ public partial class Game : Node3D
     [Export] public int CrowdCount = 3;
     [Export] public int PeoplePerCrowd = 15;  // 3 crowds x 15 = 45 NPCs
     [Export] public int ImpostorCount = 3;
-    [Export] public int DrinkCount = 6;
+    [Export] public int DrinkCount = 10;
     [Export] public float ImpostorRoundSeconds = 180f;
     [Export] public float HunterRoundSeconds = 240f;
     [Export] public float WrongDartPenalty = 45f;   // seconds lost for darting an innocent NPC
-    [Export] public float RevealSeconds = 2.5f;     // how long a drinker stays highlighted
+    [Export] public float RevealSeconds = 2f;       // how long the beacon stays where someone drank
     [Export] public float ImpostorStartEnergy = 0.7f; // impostors start with 70% energy
 
     public double Now { get; private set; }
@@ -55,6 +55,7 @@ public partial class Game : Node3D
     private HunterAI _hunterAI;
     private HunterPlayer _hunterPlayer;
     private CameraRig _rig;
+    private readonly List<DrinkBeacon> _beacons = new();
     private int _impostorsLeft;
     private readonly List<PersonBody> _impostors = new();
 
@@ -320,7 +321,7 @@ public partial class Game : Node3D
 
     private void UpdateHunterMode()
     {
-        _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors left: {_impostorsLeft}");
+        _hud.SetInfo($"Time left: {FormatTime(_timeLeft)}\nImpostors left: {_impostorsLeft}\n{ReloadText()}");
         _hud.SetScope(_hunterPlayer.Scoped);
         _hud.SetCrosshair(!_hunterPlayer.Scoped);
         UpdateRevealMarkers();
@@ -415,23 +416,27 @@ public partial class Game : Node3D
     }
 
     /// <summary>
-    /// Someone drank: they're revealed for a few seconds (glow through walls, "!" and a light beam),
-    /// and the hunter gets a ping and a marker on screen - like the mushrooms in Oh Deer.
+    /// Someone drank: a beacon appears at the spot where they drank (it doesn't follow them) for a
+    /// couple of seconds, and the hunter gets a ping and a marker on screen - like the mushrooms in Oh Deer.
     /// </summary>
     private void OnDrinkTaken(PersonBody person)
     {
-        person.Reveal(RevealSeconds);
-        _hunterAI?.RevealedAt(person);
+        Vector3 spot = new Vector3(person.GlobalPosition.X, 0f, person.GlobalPosition.Z);
+        var beacon = new DrinkBeacon { Seconds = RevealSeconds, Position = spot };
+        AddChild(beacon);
+        _beacons.Add(beacon);
+
+        _hunterAI?.RevealedAt(person, spot);
         if (CurrentMode == Mode.Hunter)
         {
             Sfx.PlayUi(this, Sfx.Ping, -2f);
             _hud.Flash("Someone drank an energy drink!  Look for the  !", 3f);
         }
         else if (person == _player)
-            _hud.Flash($"You drank! The hunter can see you for {RevealSeconds:0.#} seconds - move!", 3f);
+            _hud.Flash("You drank! The hunter saw where - move away!", 3f);
     }
 
-    /// <summary>Hunter's screen markers pointing at revealed people.</summary>
+    /// <summary>Hunter's screen markers pointing at the drink beacons.</summary>
     private void UpdateRevealMarkers()
     {
         var markers = new List<RevealIndicator.Marker>();
@@ -441,11 +446,10 @@ public partial class Game : Node3D
             Vector2 size = GetViewport().GetVisibleRect().Size;
             Vector2 center = size / 2f;
             const float margin = 60f;
-            foreach (var p in AllPeople)
+            _beacons.RemoveAll(b => !IsInstanceValid(b) || b.TimeLeft <= 0f);
+            foreach (var b in _beacons)
             {
-                if (!p.IsRevealed || p.IsOut)
-                    continue;
-                Vector3 world = p.GlobalPosition + Vector3.Up * 2.7f;
+                Vector3 world = b.GlobalPosition + Vector3.Up * 2.7f;
                 bool behind = cam.IsPositionBehind(world);
                 Vector2 screen = cam.UnprojectPosition(world);
                 if (behind)
@@ -465,8 +469,8 @@ public partial class Game : Node3D
                     Position = screen,
                     OnScreen = onScreen,
                     Direction = dir,
-                    Distance = p.GlobalPosition.DistanceTo(_hunterPlayer.GlobalPosition),
-                    Alpha = Mathf.Clamp(p.RevealTimeLeft, 0f, 1f),
+                    Distance = b.GlobalPosition.DistanceTo(_hunterPlayer.GlobalPosition),
+                    Alpha = Mathf.Clamp(b.TimeLeft / 0.5f, 0f, 1f),
                 });
             }
         }
@@ -647,6 +651,12 @@ public partial class Game : Node3D
             p = RandomPointInMap(_rng, 6f);
         }
         return p;
+    }
+
+    private string ReloadText()
+    {
+        float left = _hunterPlayer?.ReloadLeft ?? 0f;
+        return left > 0f ? $"Reloading... {left:0.0} s" : "Dart ready";
     }
 
     private static string FormatTime(float seconds)

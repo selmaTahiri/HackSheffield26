@@ -23,6 +23,7 @@ public partial class HunterAI : CharacterBody3D
     [Export] public float InvestigateThreshold = 0.9f;
     [Export] public float AimSeconds = 1.5f;
     [Export] public float MaxShotDistance = 28f;
+    [Export] public float ReloadSeconds = 3f;   // time between two darts
 
     public PersonBody AimTarget => _state == State.Aim ? _target : null;
 
@@ -99,13 +100,13 @@ public partial class HunterAI : CharacterBody3D
     }
 
     /// <summary>
-    /// Someone drank an energy drink: they're revealed, so she knows where they are and heads there.
-    /// She still needs to see them act strangely (or stay revealed) to be sure enough to fire.
+    /// Someone drank an energy drink: she knows the spot where they drank and heads there.
+    /// She still needs to see someone act strangely to be sure enough to fire.
     /// </summary>
-    public void RevealedAt(PersonBody person)
+    public void RevealedAt(PersonBody person, Vector3 spot)
     {
         _suspicion[person] = Mathf.Max(_suspicion.GetValueOrDefault(person), InvestigateThreshold + 0.8f);
-        _lastKnown[person] = person.GlobalPosition;
+        _lastKnown[person] = spot; // only where they drank - they may have moved since
         if (_state != State.Aim && _state != State.Recover)
         {
             _target = person;
@@ -179,8 +180,6 @@ public partial class HunterAI : CharacterBody3D
         foreach (var person in Game.Instance.AllPeople)
         {
             _suspicion.TryGetValue(person, out float s);
-            if (person.IsRevealed)
-                _lastKnown[person] = person.GlobalPosition; // she can see the beam
             if (person.IsOut)
                 s = 0f;
             else if (CanSee(person))
@@ -188,8 +187,6 @@ public partial class HunterAI : CharacterBody3D
                 float dist = person.GlobalPosition.DistanceTo(GlobalPosition);
                 float clarity = 1f - Mathf.Clamp(dist / ViewDistance, 0f, 1f) * 0.6f;
                 float clue = person.IsAsleep ? 1.5f : person.Unnaturalness; // napping in the open = obvious
-                if (person.IsRevealed)
-                    clue = Mathf.Max(clue, 1.2f); // glowing and with a "!" over their head
                 s += (clue * clarity - 0.15f) * d;
             }
             else
@@ -348,7 +345,7 @@ public partial class HunterAI : CharacterBody3D
         _suspicion[_target] = 0f;
         _target = null;
         _state = State.Recover;
-        _stateTime = 2f;
+        _stateTime = ReloadSeconds;
     }
 
     // ------------------------------------------------------------ movement
